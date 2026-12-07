@@ -194,4 +194,30 @@ class StoreTestPlanTest {
             .pop()
             .runTest()
     }
+
+    @Test
+    fun testWithHierarchicalMiddlewareSeesEveryEventOfTheTreeIncludingInForks() {
+        val seen = mutableListOf<Any?>()
+        givenStore(parentConfig)
+            .withHierarchicalMiddleware { event ->
+                seen += event.action
+                event.forward()
+            }
+            .on(ParentWhen.ActivateChild)
+            .with(childSubScope)
+            .FORK(ChildWhen.Loaded("forked")) { }
+            .on(ChildWhen.Loaded("main"))
+            .pop()
+            .runTest()
+
+        assertEquals(
+            listOf<Any?>(
+                // main path: the child's event, then what its onChildAction delegated to the parent
+                ParentWhen.ActivateChild, ChildWhen.Loaded("main"), ParentWhen.ChildReportedLoaded,
+                // the fork, on its own store, with the same middleware
+                ParentWhen.ActivateChild, ChildWhen.Loaded("forked"), ParentWhen.ChildReportedLoaded
+            ),
+            seen
+        )
+    }
 }

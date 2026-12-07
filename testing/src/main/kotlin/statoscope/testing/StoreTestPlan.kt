@@ -5,6 +5,7 @@ import kotlin.reflect.KProperty1
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import statoscope.core.Effect
+import statoscope.core.HierarchicalMiddleware
 import statoscope.core.InjectionKey
 import statoscope.core.ScopeConfig
 import statoscope.core.ScopeStore
@@ -225,6 +226,7 @@ class RootStoreTestPlan<State, When> internal constructor(
     private val pendingMarker: PendingTestPlan? = if (isAFork) null else PendingTestPlan()
     private var hasRun = false
     private var provideOverride: List<Pair<InjectionKey<*>, Any?>>? = null
+    private var hierarchicalMiddlewares: List<HierarchicalMiddleware> = emptyList()
     private val forks = mutableListOf<() -> Unit>()
 
     init {
@@ -239,6 +241,15 @@ class RootStoreTestPlan<State, When> internal constructor(
      */
     fun withProvide(entries: List<Pair<InjectionKey<*>, Any?>>): RootStoreTestPlan<State, When> = apply {
         provideOverride = entries
+    }
+
+    /**
+     * Installs [middleware] on the real store as soon as it is built, before the first step: what an app does on its root right after
+     * creating it (an error boundary, an event log). Root-only, like [withProvide], and kept by every [FORK]. Several calls add several,
+     * the first one outermost, as [ScopeStore.addHierarchicalMiddleware] does.
+     */
+    fun withHierarchicalMiddleware(middleware: HierarchicalMiddleware): RootStoreTestPlan<State, When> = apply {
+        hierarchicalMiddlewares = hierarchicalMiddlewares + middleware
     }
 
     /**
@@ -261,6 +272,7 @@ class RootStoreTestPlan<State, When> internal constructor(
      */
     internal fun runOwnStepsAndForks() {
         val store = createScope(config.copy(provide = provideOverride ?: config.provide))
+        hierarchicalMiddlewares.forEach { store.addHierarchicalMiddleware(it) }
         runSteps(store)
         forks.forEach { it() }
     }
@@ -274,6 +286,7 @@ class RootStoreTestPlan<State, When> internal constructor(
     override fun buildLinkedFork(): RootStoreTestPlan<State, When> {
         val forked = RootStoreTestPlan(config, isAFork = true)
         forked.provideOverride = provideOverride
+        forked.hierarchicalMiddlewares = hierarchicalMiddlewares
         forked.seedSteps(stepsSnapshot())
         return forked
     }

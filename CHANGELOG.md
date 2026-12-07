@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 4.0.0
+
+Breaking
+- `UpdateErrorHandlerKey` is gone. An app-wide error boundary is now a hierarchical middleware on the root that wraps
+  `event.forward()` in a `try/catch` (see below), like Swift's `HierarchialScopeMiddleWare`:
+  `root.addHierarchicalMiddleware { event -> try { event.forward() } catch (e: Throwable) { report(e) } }`.
+
+New API
+- `ScopeStore.addHierarchicalMiddleware`: a middleware that wraps every event of the store and of every store below it, root
+  outermost, before their `update()` runs (Swift's `HierarchialScopeMiddleWare`). It sees the real sender (`SubscopeEvent.store`) and
+  can block the event, forward a different one, or catch what it throws: an app-wide log or error boundary on the root.
+- Testing: `RootStoreTestPlan.withHierarchicalMiddleware` installs one on the plan's store before the first step (kept by `FORK`).
 
 Fixes
 - A descendant already present in the state of a child created by `update()` (a grandchild pre-populated in the same update) is now
