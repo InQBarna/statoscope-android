@@ -86,6 +86,13 @@ interface ScopeStore<State, When> {
     fun addMiddleware(middleware: Middleware<State, When>): ScopeStore<State, When>
 
     /**
+     * Installs [middleware] on this store, intercepting every event sent to this store and to every store below it (see
+     * [HierarchicalMiddleware]). Several can be installed, and installing one doesn't touch [addMiddleware]'s: the first one added
+     * runs outermost. Fluent, like [addMiddleware].
+     */
+    fun addHierarchicalMiddleware(middleware: HierarchicalMiddleware): ScopeStore<State, When>
+
+    /**
      * The currently active child scope created for [subScope] (see [ScopeConfig.subScopes]), or
      * `null` when that field of [state] is currently absent. Ports `statoscope-zustand`'s
      * `_getChildStore` — the primitive that lets calling code (a test, a UI layer) send actions
@@ -283,6 +290,10 @@ private class ScopeStoreImpl<State, When>(
 
     private var middleware: Middleware<State, When>? = null
 
+    // Read by every descendant's send() (walking up through `parent`), on that descendant's thread and under its lock, not this
+    // store's: a lock-free list, like liveDependents
+    private val hierarchicalMiddlewares = CopyOnWriteArrayList<HierarchicalMiddleware>()
+
     // job is null exactly when scopeEffectsDisabledInUnitTests held this effect back from ever
     // actually launching (see launchEffect) — bookkeeping-only, nothing to cancel. enqueued is
     // the actual object passed to enqueue() (possibly .map()-wrapped, with its transform chain
@@ -392,6 +403,11 @@ private class ScopeStoreImpl<State, When>(
         return this
     }
 
+    override fun addHierarchicalMiddleware(middleware: HierarchicalMiddleware): ScopeStore<State, When> {
+        hierarchicalMiddlewares += middleware
+        return this
+    }
+
     @Suppress("UNCHECKED_CAST")
     override fun <ChildState, ChildWhen> childStore(
         subScope: SubScope<State, When, ChildState, ChildWhen>
@@ -442,17 +458,13 @@ private class ScopeStoreImpl<State, When>(
     @Synchronized
     override fun send(action: When) {
         try {
-            val mw = middleware
-            if (mw != null) {
-                mw(this, action) { forwarded -> process(forwarded) }
-            } else {
-                process(action)
-            }
+            sendThroughHierarchicalMiddlewares(action)
         } catch (error: Throwable) {
             // Swallowed here, at the outermost, app-facing layer, so one throwing event can't
             // crash whatever called send() — matching Swift's real send() contract. A
-            // middleware's own try/catch around forward(action) (see addMiddleware) still runs
-            // first and can intercept before it ever reaches here.
+            // middleware's own try/catch around forward (addMiddleware, or an app-wide error
+            // boundary with addHierarchicalMiddleware) still runs first and can intercept before
+            // it ever reaches here.
             //
             // An exception from config.update is already logged inside process(); anything
             // thrown AFTER the update (deactivating a child, notifying an ancestor, a
@@ -463,11 +475,33 @@ private class ScopeStoreImpl<State, When>(
                     "‼️ Exception after sending $action, swallowed: ${error.stackTraceToString()}"
                 }
             }
-            // After logging, and whoever threw: the app's error boundary (see UpdateErrorHandlerKey)
-            try {
-                dependencies.resolve(UpdateErrorHandlerKey)(error)
-            } catch (_: Throwable) {
+        }
+    }
+
+    // The chain is built from the inside out: this store's own middleware and process() innermost, then this store's hierarchical
+    // middlewares, then each ancestor's up to the root, which ends up outermost (Swift's callParentEnclosedHierarchialUpdate). Built
+    // per event, so a middleware added, or a parent attached, since the last one is taken into account.
+    @Suppress("UNCHECKED_CAST")
+    private fun sendThroughHierarchicalMiddlewares(action: When) {
+        var chain: (Any?) -> Unit = { forwarded -> sendThroughOwnMiddleware(forwarded as When) }
+        var level: ScopeStoreImpl<*, *>? = this
+        while (level != null) {
+            // Reversed so that, within a level, the first one added ends up outermost
+            for (middleware in level.hierarchicalMiddlewares.reversed()) {
+                val next = chain
+                chain = { current -> middleware(SubscopeEvent(this, current, next)) }
             }
+            level = level.parent
+        }
+        chain(action)
+    }
+
+    private fun sendThroughOwnMiddleware(action: When) {
+        val mw = middleware
+        if (mw != null) {
+            mw(this, action) { forwarded -> process(forwarded) }
+        } else {
+            process(action)
         }
     }
 
