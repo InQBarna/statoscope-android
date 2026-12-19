@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.0.0
 
 Breaking (behavior)
 - A parent that writes a grandchild through its child (`state.copy(mid = mid.copy(leaf = ...))`) no longer recreates the child: the

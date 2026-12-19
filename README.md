@@ -28,11 +28,11 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.InQBarna.statoscope-android:statoscope-kotlin:4.0.0")
-    implementation("com.github.InQBarna.statoscope-android:statoscope-android:4.0.0")
-    implementation("com.github.InQBarna.statoscope-android:statoscope-codegen:4.0.0")
-    ksp("com.github.InQBarna.statoscope-android:statoscope-codegen-processor:4.0.0")
-    testImplementation("com.github.InQBarna.statoscope-android:statoscope-testing:4.0.0")
+    implementation("com.github.InQBarna.statoscope-android:statoscope-kotlin:5.0.0")
+    implementation("com.github.InQBarna.statoscope-android:statoscope-android:5.0.0")
+    implementation("com.github.InQBarna.statoscope-android:statoscope-codegen:5.0.0")
+    ksp("com.github.InQBarna.statoscope-android:statoscope-codegen-processor:5.0.0")
+    testImplementation("com.github.InQBarna.statoscope-android:statoscope-testing:5.0.0")
 }
 ```
 
