@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Breaking (behavior)
+- A parent that writes a grandchild through its child (`state.copy(mid = mid.copy(leaf = ...))`) no longer recreates the child: the
+  child store is kept, with what it injected, its running effects and its state, its `defaultTrigger` doesn't fire again, and only
+  the grandchild is created or replaced (its own `defaultTrigger` fires as before), at any depth. It used to recreate the child
+  silently. It counts as a write-through when the child's new state equals the current one except in its `SubScope` fields, and the
+  changed ones hold a child, not `null` (a data class is needed for that comparison). Anything else is still a reassignment that
+  recreates the child: a fresh value, a field taken to `null`, or a write that also changes the child's own fields. Swift Statoscope
+  does the same, except that it can't compare the child's own fields (its states needn't be `Equatable`): there, a write-through that
+  also changes them keeps the child. Code that relied on the child being recreated must now assign it a fresh value.
+
 ## 4.0.0
 
 Breaking

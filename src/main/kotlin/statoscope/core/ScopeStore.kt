@@ -732,7 +732,9 @@ private class ScopeStoreImpl<State, When>(
     // assignment to an already-active child's field discards its whole subtree and creates a
     // genuinely new Store, even to a value that looks the same, never mutates the live one in
     // place — see ReducerTests.testReassignChildStateDiscardsGrandchildren for the grandchild
-    // side of this). Reference inequality (`!==`), not structural (`!=`), is the direct Kotlin
+    // side of this). The one exception is a write-through (a parent putting a grandchild into the
+    // child's state, see isWriteThrough): the child is kept and only that grandchild is created or
+    // replaced. Reference inequality (`!==`), not structural (`!=`), is the direct Kotlin
     // analog of Swift's dirty flag: a `data class.copy()` call that never touches this field
     // keeps the exact same reference, while any explicit new value — even one that would compare
     // structurally equal — is a fresh object. The only place that writes this field WITHOUT going
@@ -764,11 +766,46 @@ private class ScopeStoreImpl<State, When>(
         if (previousChild === currentChild) return null
         @Suppress("UNCHECKED_CAST")
         val replacedChildStore = activeChildren[subScope] as? ScopeStoreImpl<ChildState, ChildWhen>
+        if (replacedChildStore != null && replacedChildStore.isWriteThrough(currentChild)) {
+            return replacedChildStore.applyWriteThrough(currentChild)
+        }
         val childStore = createChildAndRegister(subScope, currentChild, deferInitActivation = true)
         return {
             replacedChildStore?.let(::deactivateInstance)
             finishActivatingChild(subScope, childStore)
             childStore.runPendingInitFinishes()
+        }
+    }
+
+    // A parent that writes into this store's state only to put a child in it (`state.copy(mid = mid.copy(leaf = ...))`, Swift's
+    // `state.mid?.leaf = ...`) means to create or replace that child, not this store: everything but this store's own SubScope fields is
+    // equal to what it holds, and the fields that changed hold a new child. A field that went to null doesn't count: a fresh value
+    // (`MidState()`) has its children null by default, and assigning one resets the store, as in Swift (whose dirty flag only an
+    // assignment sets, and a default value doesn't). Needs a structural equals (a data class); without one this is never true and the
+    // reassignment recreates the store, as any other.
+    private fun isWriteThrough(newState: State): Boolean {
+        val current = state
+        val changed = config.subScopes.filter { subScope -> subScope.get(current) !== subScope.get(newState) }
+        if (changed.isEmpty() || changed.any { subScope -> subScope.get(newState) == null }) return false
+        return withoutChildren(current) == withoutChildren(newState)
+    }
+
+    private fun withoutChildren(state: State): State =
+        config.subScopes.fold(state) { stripped, subScope -> subScope.set(stripped, null) }
+
+    // Takes a write-through (see isWriteThrough) in place: this store, its injections, running effects and middleware stay, and only its
+    // children whose field changed are created, replaced or removed, recursively, as if this store's own update() had changed them. No
+    // update() and no defaultTrigger of this store run. Same split as process(): the new children are registered before the publish and
+    // finished after it, in the closure returned to the parent, which runs it after publishing its own state.
+    private fun applyWriteThrough(newState: State): () -> Unit {
+        val previousState = state
+        val finishActivations = preActivateNewChildren(previousState, newState)
+        // Lock-free, like reDeriveFromLiveAncestor: the parent runs this inside its own send() lock and must not take a descendant's
+        mutableStateFlow.value = newState
+        return {
+            finishActivations.forEach { finish -> finish() }
+            deactivateRemovedChildren(previousState, newState)
+            notifyLiveDependents()
         }
     }
 
