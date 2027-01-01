@@ -16,9 +16,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [ConnectedScreen]/[ConnectedChild] previously had zero unit tests — only device/emulator
- * verification — despite `:android` being pure Kotlin/JVM with no Android framework dependency
- * (see the test-parity review, gap 5). Molecule drives these plain `@Composable` functions off a
+ * [ConnectedScreen]/[ConnectedChild] without a device: `:android` is pure Kotlin/JVM with no Android
+ * framework dependency. Molecule drives these plain `@Composable` functions off a
  * real `Recomposer`, with no compose-ui and no device, the same way `:android` itself only needs
  * `androidx.compose.runtime` to compile against.
  *

@@ -97,9 +97,8 @@ reflecting it two levels up
 (`SubScopeProcessorTest.testGeneratedConfigWiresThreeRealLevelsWithZeroHandWrittenSubScopes`).
 
 For genuine, Swift-style broadcast reach — a grandparent seeing a grandchild's raw event directly,
-with zero relay at any intermediate level — use **`@OnDescendantAction`** (added after
-the parity review's issue 7 and the test-parity review closed the hand-written `ScopeConfig
-.onDescendantAction` field): mark one function per reducer with the type-erased shape
+with zero relay at any intermediate level — use **`@OnDescendantAction`** (the codegen form of
+the hand-written `ScopeConfig.onDescendantAction` field): mark one function per reducer with the type-erased shape
 `(descendantWhen: Any, descendantState: Any, parentState: ThisReducer.State, dependencies:
 Dependencies) -> ThisReducer.When?` and match the real descendant type inside the body with
 `is`/`as`, exactly like Swift's `MiddlewareReducer.updateSubstate<Child: Reducer>` does with its
@@ -136,7 +135,7 @@ behavior to wire to another symbol, like `@OnChildAction`), and the generated co
 `ScopeConfig.defaultTrigger = Reducer.defaultTrigger`. Its type must be the reducer's own `When`
 (nullable or not); anything else is a real KSP error pointing at the property — silently ignoring it
 would leave a child that never starts. Runtime semantics are `ScopeConfig.defaultTrigger`'s own (see its
-doc and the feature-parity review, row 28). Tests: `SubScopeProcessorTest.testDefaultTrigger*` /
+doc). Tests: `SubScopeProcessorTest.testDefaultTrigger*` /
 `testNoDefaultTriggerForReducerWithoutIt`, ports of Swift's `DefaultTriggerReducerTests`.
 
 ## What's still real, hand-written work, and why

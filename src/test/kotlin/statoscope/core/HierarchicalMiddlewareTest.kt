@@ -194,7 +194,7 @@ class HierarchicalMiddlewareTest {
         assertEquals(10, root.leaf().state.count)
     }
 
-    // The app's error boundary: what UpdateErrorHandlerKey (removed in 4.0.0) used to be for
+    // The app's error boundary
     private fun ScopeStore<MRootState, MRootWhen>.withErrorBoundary(caught: MutableList<Throwable>) = addHierarchicalMiddleware { event ->
         try {
             event.forward()

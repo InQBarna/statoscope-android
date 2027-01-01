@@ -25,9 +25,8 @@ package statoscope.codegen
  *
  * Does not replace [OnChildAction] — a reducer can declare both: [OnChildAction] for a specific,
  * compile-time-validated direct child reaction, [OnDescendantAction] for the broader "see
- * anything, anywhere below me" case. See the parity review's issue 7 for the full history of why
- * the hand-written `ScopeConfig.onDescendantAction` field exists, and `CODEGEN.md` for why this
- * annotation stayed unwritten until now.
+ * anything, anywhere below me" case. It generates the hand-written `ScopeConfig.onDescendantAction`
+ * field; see `CODEGEN.md`.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)

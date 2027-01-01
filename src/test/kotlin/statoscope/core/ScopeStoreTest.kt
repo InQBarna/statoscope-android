@@ -460,15 +460,11 @@ private val stalenessRootConfig = ScopeConfig<StalenessRootState, StalenessRootW
     subScopes = listOf(stalenessRootMiddleSubScope)
 )
 
-// Verifies a scenario flagged by this session's test-parity audit against Swift's
-// `ReducerTests.testNewChildWithPrePopulatedGrandchildCreatesFullHierarchy`: a parent's single
+// Swift: `ReducerTests.testNewChildWithPrePopulatedGrandchildCreatesFullHierarchy`. A parent's single
 // update() call creates a child whose OWN initial state already has a non-null grandchild field
 // — never built one level at a time the way every existing tutorial/example does. Swift
 // recursively activates the whole pre-populated hierarchy at child-creation time
-// (`Store.swift`'s `_applyChildSlotsRecursively`). This fixture exists to find out whether
-// Kotlin's `syncSubScopes` (which only runs inside `process()`, triggered by `send()` — nothing
-// scans a freshly-constructed child's own initial state for already-non-null descendants) does
-// the same, or leaves the grandchild's own ScopeStore never created.
+// (`Store.swift`'s `_applyChildSlotsRecursively`), and so does Kotlin.
 private data class PrePopulatedGrandchildState(val value: String = "initial")
 private sealed interface PrePopulatedGrandchildWhen {
     data object NoOp : PrePopulatedGrandchildWhen
@@ -528,10 +524,8 @@ private val prePopulatedRootConfig = ScopeConfig<PrePopulatedRootState, PrePopul
 
 // Ports Swift's defaultTrigger tests (`MiddlewareReducerTests.swift`'s "defaultTrigger Tests"
 // section) — an event a config declares to fire automatically, exactly once, the moment a scope
-// built from it is activated as a child. See ScopeConfig.defaultTrigger's own doc for the one
-// deliberate divergence from Swift tested separately below: Kotlin fires it uniformly for every
-// activation, including an init-time pre-populated one, where Swift's own recursive descent
-// suppresses it (`triggerDefaults: false`).
+// built from it is activated as a child, including an init-time pre-populated one (see
+// ScopeConfig.defaultTrigger's own doc).
 private data class DefaultTriggerChildState(val initializeCount: Int = 0, val otherEventCount: Int = 0)
 private sealed interface DefaultTriggerChildWhen {
     data object OnAppear : DefaultTriggerChildWhen
@@ -1019,7 +1013,7 @@ class ScopeStoreTest {
         )
     }
 
-    // MARK: - onDescendantAction (broadcast reach, Issue 7)
+    // MARK: - onDescendantAction (broadcast reach)
 
     @Test
     fun testOnDescendantActionReachesAGrandchildWithNoRelayAtTheMiddleLevel() {
@@ -1073,7 +1067,7 @@ class ScopeStoreTest {
         )
     }
 
-    // the test-parity review #3 / Swift's ReducerUpdateSubstateErrorTests.
+    // Swift's ReducerUpdateSubstateErrorTests.
     // testUpdateSubstateIsNotCalledWhenGrandchildThrows: a throwing descendant update() must
     // pre-empt onDescendantAction entirely — not deliver it a partial/stale descendantState, not
     // leave some ancestors notified and others not. Reading ScopeStoreImpl.process()/
@@ -1261,7 +1255,7 @@ class ScopeStoreTest {
         )
     }
 
-    // MARK: - Pre-populated grandchild at child-creation time (test-parity audit finding)
+    // MARK: - Pre-populated grandchild at child-creation time
 
     @Test
     fun testCreatingAChildWithAnAlreadyNonNullGrandchildActivatesTheGrandchildToo() {
@@ -1284,7 +1278,7 @@ class ScopeStoreTest {
         )
     }
 
-    // MARK: - Reassigning an already-active child's field (test-parity audit findings 1 & 2)
+    // MARK: - Reassigning an already-active child's field
 
     @Test
     fun testReassigningAnActiveChildDiscardsItsGrandchildren() {
