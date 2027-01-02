@@ -121,12 +121,11 @@ object TestInjectedReducer {
         }
 }
 
-// Verifies a scenario the original @ReducerInjected tests (above) never exercised: the key
+// The key
 // injected only at the ROOT, a @ReducerInjected property two levels... one level down, on a real
 // @SubState child, through the generated update() wrapper's own dependencies.resolve(key) call
 // — which already ancestor-walks (see ScopeStoreTest's own InjectionKey tests) — rather than on
-// an isolated, uncomposed reducer. Flagged by this session's test-level parity audit as "likely
-// already works by construction, but unverified."
+// an isolated, uncomposed reducer.
 @Reducer
 object TestInjectedChildReducer {
     data class State(

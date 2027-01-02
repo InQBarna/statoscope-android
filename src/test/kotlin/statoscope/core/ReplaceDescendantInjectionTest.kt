@@ -1,7 +1,7 @@
 //
 // ReplaceDescendantInjectionTest.kt
 //
-// PARITY_AUDIT.md Issue 21: a root that replaces a grandchild by writing through the middle level
+// A root that replaces a grandchild by writing through the middle level
 // (`state.copy(mid = mid.copy(leaf = ...))`) keeps the middle store: its injections, running effects and
 // state stay, its defaultTrigger doesn't fire again, and only the grandchild is replaced. Mirrors Swift's
 // ReplaceDescendantInjectionTests (`state.mid?.leaf = ...`).
@@ -135,7 +135,7 @@ class ReplaceDescendantInjectionTest {
         root.send(RdiRootWhen.RemoveLeafThroughMid)
         val mid2 = root.childStore(rdiRootMidSubScope)!!
 
-        assertFalse(mid1 === mid2, "a child field going to null is indistinguishable from a fresh value: the middle is reset, as before")
+        assertFalse(mid1 === mid2, "a child field going to null is indistinguishable from a fresh value: the middle is reset")
         assertNull(mid2.childStore(rdiMidLeafSubScope))
     }
 

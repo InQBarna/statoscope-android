@@ -530,8 +530,7 @@ private class ScopeStoreImpl<State, When>(
             StatoscopeLogger.log(LogLevel.Errors, logPrefix) { "‼️ Exception on send: $error" }
             throw error
         }
-        // Split in two passes around the stateFlow publish below, not run as one
-        // syncSubScopes(...) call the way this used to read: a newly-activated child must exist
+        // Split in two passes around the stateFlow publish below: a newly-activated child must exist
         // in activeChildren BEFORE any collector of stateFlow can observe newState (where its
         // field just went non-null) — otherwise a collector resumed synchronously inline on this
         // same call stack (confirmed via :android's ConnectedScreenTest.kt Molecule-driven tests, using
@@ -542,12 +541,12 @@ private class ScopeStoreImpl<State, When>(
         // since newState's own value never changes again on its own. Deactivation doesn't have
         // this hazard — ConnectedChild checks subScope.get(parentState) first and never reaches
         // childStore(subScope) once that's null — so removal can stay a single pass, after
-        // publish, same as before.
+        // publish.
         //
         // The finishing half (installing each new child's middleware, the live-ancestor push,
         // defaultTrigger) stays AFTER the publish, deliberately: that logic recursively calls
         // back into this store (onChildAction delegation, notifyAncestors) expecting `state` —
-        // mutableStateFlow.value — to already be newState, exactly as it did before this split.
+        // mutableStateFlow.value — to already be newState.
         val finishActivations = preActivateNewChildren(previousState, newState)
         mutableStateFlow.value = newState
         finishActivations.forEach { finish -> finish() }
@@ -813,7 +812,7 @@ private class ScopeStoreImpl<State, When>(
     // populates a child's state — or a deeper descendant's — in one shot, rather than one level
     // at a time) — see this store's init block. Nothing published to stateFlow yet at
     // construction time for any collector to race with, so no split is needed here: create,
-    // register and finish in one call, same as this used to work for every activation.
+    // register and finish in one call.
     private fun <ChildState, ChildWhen> activateChild(
         subScope: SubScope<State, When, ChildState, ChildWhen>,
         initial: ChildState

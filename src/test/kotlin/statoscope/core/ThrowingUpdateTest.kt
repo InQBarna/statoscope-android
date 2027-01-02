@@ -1,8 +1,8 @@
 //
 // ThrowingUpdateTest.kt
 //
-// PARITY_AUDIT.md Issue 20: an update() that throws commits nothing — not the state, not the children it
-// assigned, not the effects it enqueued or cancelled. What it injected stays. Mirrors Swift's ThrowingUpdateTests.
+// An update() that throws commits nothing — not the state, not the children it
+// assigned, not the effects it enqueued or cancelled. What it injected stays. Swift: ThrowingUpdateTests.
 //
 package statoscope.core
 
@@ -119,6 +119,6 @@ class ThrowingUpdateTest {
         store.send(TuParentWhen.InjectThenThrow)
         store.send(TuParentWhen.Read)
 
-        assertEquals("injected", store.state.readStamp, "an injection is not part of the state: it is not undone (same in Swift)")
+        assertEquals("injected", store.state.readStamp, "an injection is not part of the state: it is not undone")
     }
 }

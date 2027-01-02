@@ -3,8 +3,7 @@
 // statoscope-kotlin
 //
 // Direct unit tests of the registry mechanism itself, isolated from the real JUnit extension
-// integration (proven separately, by hand, with a deliberately-sabotaged test during
-// development — see the parity review's issue 5).
+// integration.
 //
 package statoscope.testing
 
